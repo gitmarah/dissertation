@@ -14,18 +14,18 @@ def main():
         failed = 0
         success = 0
         total = 0
-        path = Path(f"Data/{label.upper()}")
+        path = Path(f"asl_dataset/{label.upper()}")
         for image in path.iterdir():
             total += 1
             feature_vector = extract_landmark(f"{image}")
-            if "Data" in feature_vector:
-                failed_images.append(feature_vector)
+            if feature_vector is None:
+                failed_images.append(str(image))
                 failed += 1
             else:
                 features.append([*feature_vector, label])
                 success += 1
         print(f"{label.upper()}: {total} total | {success} success | {failed} failed")
-    with open("new-dataset.csv", "w", newline="", encoding="utf-8") as file:
+    with open("dataset.csv", "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerows(features)
     with open("failed-dataset.csv", "w", newline="", encoding="utf-8") as file:

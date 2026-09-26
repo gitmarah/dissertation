@@ -48,5 +48,4 @@ def extract_landmark(image_path):
         normalized_landmarks = normalization(wrist_relative)
         feature_vector = feature_conversion(normalized_landmarks)
         return feature_vector
-    else:
-        return str(image_path)
+    return None
