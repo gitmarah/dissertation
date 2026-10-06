@@ -1,10 +1,33 @@
 import csv
 from pathlib import Path
-from landmarks import extract_landmark
+from ml.landmarks import extract_landmark
 
-
-classes = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "k", "l", "m", "n",
-           "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y"]
+classes = [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
+    "p",
+    "q",
+    "r",
+    "s",
+    "t",
+    "u",
+    "v",
+    "w",
+    "x",
+    "y",
+]
 
 
 def main():

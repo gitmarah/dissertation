@@ -2,9 +2,14 @@ import mediapipe as mp
 import math
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
+from pathlib import Path
 
 
-base_options = python.BaseOptions(model_asset_path='hand_landmarker.task')
+BASE_DIR = Path(__file__).resolve().parent
+
+base_options = python.BaseOptions(
+    model_asset_path=str(BASE_DIR / "hand_landmarker.task")
+)
 options = vision.HandLandmarkerOptions(
     base_options=base_options,
     num_hands=1,
@@ -42,10 +47,14 @@ def feature_conversion(normalized_landmarks):
 def extract_landmark(image_path):
     image = mp.Image.create_from_file(image_path)
     detection_result = detector.detect(image)
+
     if len(detection_result.hand_landmarks) > 0:
         hand_landmarks = detection_result.hand_landmarks[0]
+
         wrist_relative = wrist_relativity(hand_landmarks)
         normalized_landmarks = normalization(wrist_relative)
         feature_vector = feature_conversion(normalized_landmarks)
+
         return feature_vector
-    return None
+
+    return str(image_path)
