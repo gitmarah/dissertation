@@ -1,10 +1,23 @@
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
+const cors = require("cors");
 const fs = require("fs");
 const { spawn } = require("child_process");
 
 const app = express();
+const allowedOrigins = ["http://localhost:5173"]
+const corsOptions = {
+  origin: (origin, callback) => {
+    if(allowedOrigins.includes(origin) || !origin) {
+      callback(null, true);
+    } else { 
+      throw new Error("Not allowed by CORS!");
+    }
+  },
+  optionSuccessStatus: 200,
+  credential: true
+}
 
 const storage = multer.diskStorage({
   destination: "./uploads/",
@@ -17,6 +30,8 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage
 });
+
+app.use(cors(corsOptions))
 
 app.post("/predict", upload.single("image"), (req, res) => {
   if (!req.file) {

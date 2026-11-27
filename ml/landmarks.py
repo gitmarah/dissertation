@@ -50,11 +50,9 @@ def extract_landmark(image_path):
 
     if len(detection_result.hand_landmarks) > 0:
         hand_landmarks = detection_result.hand_landmarks[0]
-
         wrist_relative = wrist_relativity(hand_landmarks)
         normalized_landmarks = normalization(wrist_relative)
         feature_vector = feature_conversion(normalized_landmarks)
-
         return feature_vector
 
-    return str(image_path)
+    return None
