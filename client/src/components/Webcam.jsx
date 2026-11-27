@@ -4,11 +4,9 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 const PREDICT_URL =
   import.meta.env.VITE_PREDICT_URL ?? "http://localhost:5000/predict";
 
-// Keep this version in sync with the installed @mediapipe/tasks-vision package
-const WASM_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.0/wasm";
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+// Served locally (copied by scripts/copy-mediapipe.js) so no internet is needed
+const WASM_URL = "/mediapipe/wasm";
+const MODEL_URL = "/mediapipe/hand_landmarker.task";
 
 /* ---------- Camera ---------- */
 
@@ -144,11 +142,14 @@ function useHandSkeleton(videoRef, canvasRef, paused) {
     (async () => {
       try {
         const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
-        landmarker = await HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numHands: 1,
-        });
+        const create = (delegate) =>
+          HandLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: MODEL_URL, delegate },
+            runningMode: "VIDEO",
+            numHands: 1,
+          });
+        // Fall back to CPU on machines without WebGL/GPU support
+        landmarker = await create("GPU").catch(() => create("CPU"));
 
         if (cancelled) {
           landmarker.close();

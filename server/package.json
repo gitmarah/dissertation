@@ -1,15 +1,14 @@
 {
-  "name": "server",
+  "name": "asl-prototype-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "dev": "nodemon src/index.js"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "private": true,
+  "description": "Express backend for the ASL letter recognition prototype",
+  "main": "src/index.js",
   "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
