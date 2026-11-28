@@ -4,9 +4,11 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 const PREDICT_URL =
   import.meta.env.VITE_PREDICT_URL ?? "http://localhost:5000/predict";
 
-// Served locally (copied by scripts/copy-mediapipe.js) so no internet is needed
-const WASM_URL = "/mediapipe/wasm";
-const MODEL_URL = "/mediapipe/hand_landmarker.task";
+
+const WASM_URL =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.0/wasm";
+const MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 /* ---------- Camera ---------- */
 
@@ -26,7 +28,7 @@ function useWebcam() {
           audio: false,
         });
 
-        // Cleanup already ran (e.g. StrictMode): release the camera right away
+        
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -62,7 +64,7 @@ function drawSkeleton(canvas, video, landmarks) {
   const cw = canvas.clientWidth;
   const ch = canvas.clientHeight;
 
-  // Only resize when needed: setting width/height clears the canvas
+
   if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
     canvas.width = cw * dpr;
     canvas.height = ch * dpr;
@@ -73,7 +75,7 @@ function drawSkeleton(canvas, video, landmarks) {
   ctx.clearRect(0, 0, cw, ch);
   if (!landmarks) return;
 
-  // Map normalized landmarks to screen pixels, accounting for object-cover
+
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   const scale = Math.max(cw / vw, ch / vh);
@@ -84,7 +86,7 @@ function drawSkeleton(canvas, video, landmarks) {
     y: p.y * vh * scale + offsetY,
   }));
 
-  // Bones
+
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
@@ -95,7 +97,7 @@ function drawSkeleton(canvas, video, landmarks) {
   }
   ctx.stroke();
 
-  // Joints
+
   pts.forEach((p, i) => {
     ctx.beginPath();
     ctx.arc(p.x, p.y, FINGERTIPS.has(i) ? 6 : 4, 0, Math.PI * 2);
@@ -107,11 +109,7 @@ function drawSkeleton(canvas, video, landmarks) {
   });
 }
 
-/**
- * Runs hand tracking on the live video and draws the skeleton on the canvas.
- * While `paused` is true the loop stops, so the last skeleton stays on screen
- * over the frozen capture.
- */
+
 function useHandSkeleton(videoRef, canvasRef, paused) {
   const pausedRef = useRef(paused);
 
@@ -142,14 +140,11 @@ function useHandSkeleton(videoRef, canvasRef, paused) {
     (async () => {
       try {
         const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
-        const create = (delegate) =>
-          HandLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: MODEL_URL, delegate },
-            runningMode: "VIDEO",
-            numHands: 1,
-          });
-        // Fall back to CPU on machines without WebGL/GPU support
-        landmarker = await create("GPU").catch(() => create("CPU"));
+        landmarker = await HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numHands: 1,
+        });
 
         if (cancelled) {
           landmarker.close();
@@ -197,6 +192,8 @@ async function predictLetter(blob, signal) {
     signal,
   });
 
+  console.log(response);
+
   if (!response.ok) {
     throw new Error(`Server responded with ${response.status}`);
   }
@@ -204,7 +201,6 @@ async function predictLetter(blob, signal) {
   return response.json();
 }
 
-/* ---------- UI ---------- */
 
 function PredictionResult({ prediction, confidence }) {
   return (

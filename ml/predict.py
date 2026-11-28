@@ -1,28 +1,12 @@
-"""Inference script called by the prototype server.
-
-Usage:  python predict.py <image_path>
-Prints one JSON object to stdout, e.g.
-    {"success": true, "prediction": "a", "confidence": 0.88}
-    {"success": false, "message": "No hand was detected in the image."}
-
-The confidence is the forest's mean class probability for the predicted
-letter, not a calibrated probability.
-"""
-
-import json
 import sys
-from pathlib import Path
-
+import json
 import joblib
 import pandas as pd
-
+from pathlib import Path
 from landmarks import extract_landmark
 
 BASE_DIR = Path(__file__).resolve().parent
 model = joblib.load(BASE_DIR / "asl_random_forest.pkl")
-
-# The model was fitted on a DataFrame with columns f1..f42.
-FEATURE_NAMES = [f"f{i}" for i in range(1, 43)]
 
 
 def predict_image(image_path):
@@ -32,22 +16,28 @@ def predict_image(image_path):
         return {
             "success": False,
             "message": "No hand was detected in the image.",
+            "features": features
         }
 
-    sample = pd.DataFrame([features], columns=FEATURE_NAMES)
-    probabilities = model.predict_proba(sample)[0]
-    best = probabilities.argmax()
+    # Match the column names the model was trained with (silences the warning)
+    if hasattr(model, "feature_names_in_"):
+        X = pd.DataFrame([features], columns=model.feature_names_in_)
+    else:
+        X = [features]
+
+    prediction = model.predict(X)[0]
+    probabilities = model.predict_proba(X)[0]
+    confidence = max(probabilities)
 
     return {
         "success": True,
-        "prediction": str(model.classes_[best]),
-        "confidence": round(float(probabilities[best]), 4),
+        "prediction": str(prediction),   # numpy types aren't JSON-serialisable
+        "confidence": round(float(confidence), 4),
+        "features": [float(f) for f in features]
     }
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Usage: python predict.py <image_path>", file=sys.stderr)
-        sys.exit(2)
-
-    print(json.dumps(predict_image(sys.argv[1])))
+    image_path = sys.argv[1]
+    result = predict_image(image_path)
+    print(json.dumps(result))

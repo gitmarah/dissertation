@@ -1,15 +1,4 @@
-# Environments and editor settings
-.venv/
-.vscode/
-node_modules/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-
-# Raw image dataset (download from Kaggle into ml/asl_dataset/)
-asl_dataset/
-
-# Generated files
-client/dist/
-client/public/mediapipe/
-server/uploads/
+.venv
+.vscode
+asl_dataset
+node_modules
