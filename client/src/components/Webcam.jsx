@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+import { Link } from "react-router-dom";
 
 const PREDICT_URL =
   import.meta.env.VITE_PREDICT_URL ?? "http://localhost:5000/predict";
-
-
 const WASM_URL =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
-/* ---------- Camera ---------- */
 
 function useWebcam() {
   const videoRef = useRef(null);
@@ -28,7 +26,6 @@ function useWebcam() {
           audio: false,
         });
 
-        
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -55,7 +52,6 @@ function useWebcam() {
   };
 }
 
-/* ---------- Hand skeleton ---------- */
 
 const FINGERTIPS = new Set([4, 8, 12, 16, 20]);
 
@@ -164,7 +160,6 @@ function useHandSkeleton(videoRef, canvasRef, paused) {
   }, [videoRef, canvasRef]);
 }
 
-/* ---------- Helpers ---------- */
 
 function captureFrame(video) {
   const canvas = document.createElement("canvas");
@@ -229,13 +224,11 @@ function Webcam() {
 
   useHandSkeleton(videoRef, skeletonRef, !!capturedUrl);
 
-  // Revoke the object URL when it's replaced or the component unmounts
   useEffect(() => {
     if (!capturedUrl) return;
     return () => URL.revokeObjectURL(capturedUrl);
   }, [capturedUrl]);
 
-  // Cancel any in-flight request on unmount
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const reset = () => {
@@ -288,7 +281,6 @@ function Webcam() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-black">
-      {/* Keep the video mounted so the stream stays attached after "Redo" */}
       <video
         ref={videoRef}
         onLoadedMetadata={onLoadedMetadata}
@@ -308,14 +300,20 @@ function Webcam() {
         />
       )}
 
-      {/* Hand skeleton */}
       <canvas
         ref={skeletonRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
 
-      {/* Top overlay: errors */}
+      <Link
+        to="/"
+        aria-label="Back to home"
+        className="absolute left-4 top-4 z-10 flex h-10 px-2 text-white items-center justify-center rounded-full bg-black/50 hover:bg-black/70"
+      >
+        Back
+      </Link>
+
       <div
         aria-live="polite"
         className="absolute inset-x-0 top-0 p-4 pt-[max(1rem,env(safe-area-inset-top))]"
@@ -327,8 +325,7 @@ function Webcam() {
         )}
       </div>
 
-      {/* Bottom overlay: result + button */}
-      <div className="absolute inset-x-0 bottom-0 space-y-4 bg-gradient-to-t from-black/60 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-16">
+      <div className="absolute inset-x-0 bottom-0 space-y-4 bg-linear-to-t from-black/60 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-16">
         <div aria-live="polite">
           {result && <PredictionResult {...result} />}
         </div>
@@ -336,7 +333,7 @@ function Webcam() {
         <button
           onClick={capturedUrl ? reset : handleCapture}
           disabled={(loading && !capturedUrl) || !isReady}
-          className="mx-auto block w-full max-w-md rounded-full bg-blue-600 px-6 py-4 font-semibold text-white shadow-lg disabled:opacity-50"
+          className="mx-auto block w-full max-w-md rounded-full bg-blue-600 px-6 py-4 font-semibold text-white shadow-lg disabled:opacity-50 cursor-pointer"
         >
           {loading
             ? "Recognizing..."
