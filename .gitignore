@@ -2,3 +2,4 @@
 .vscode
 asl_dataset
 node_modules
+__pycache__/
