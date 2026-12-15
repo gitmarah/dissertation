@@ -133,13 +133,15 @@ def load_rgb(image_path):
         return np.asarray(image.convert("RGB"))
 
 
+def to_features(hand_landmarks):
+    wrist_relative = wrist_relativity(hand_landmarks)
+    normalized_landmarks = normalization(wrist_relative)
+    return feature_conversion(normalized_landmarks)
+
+
 def extract_landmark(image_path):
+    """Feature vector for the hand in the image, or None."""
     hand_landmarks = detect_hand(load_rgb(image_path))
-
-    if hand_landmarks is not None:
-        wrist_relative = wrist_relativity(hand_landmarks)
-        normalized_landmarks = normalization(wrist_relative)
-        feature_vector = feature_conversion(normalized_landmarks)
-        return feature_vector
-
-    return None
+    if hand_landmarks is None:
+        return None
+    return to_features(hand_landmarks)

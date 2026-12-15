@@ -3,7 +3,7 @@ const multer = require("multer");
 const path = require("path");
 const cors = require("cors");
 const fs = require("fs");
-const { spawn } = require("child_process");
+const predictor = require("./predictor");
 
 const app = express();
 const allowedOrigins = ["http://localhost:5173"]
@@ -33,7 +33,25 @@ const upload = multer({
 
 app.use(cors(corsOptions))
 
-app.post("/predict", upload.single("image"), (req, res) => {
+// Expect JSON [[x, y], ...] with 21 finite pixel coordinates; anything else
+// is ignored so a bad hint can never break a prediction.
+function parseLandmarks(text) {
+  if (typeof text !== "string") return null;
+  try {
+    const points = JSON.parse(text);
+    const valid =
+      Array.isArray(points) &&
+      points.length === 21 &&
+      points.every(
+        (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+      );
+    return valid ? points : null;
+  } catch {
+    return null;
+  }
+}
+
+app.post("/predict", upload.single("image"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
       success: false,
@@ -41,56 +59,31 @@ app.post("/predict", upload.single("image"), (req, res) => {
     });
   }
 
-  let output = "";
-  let error = "";
+  // The browser's live-tracked landmarks for this frame. When present they are
+  // used for the prediction; otherwise the hand is detected in the image.
+  const hint = parseLandmarks(req.body?.landmarks);
 
-  
-  const python = spawn("python", [
-    path.join(__dirname, "..", "..", "ml", "predict.py"),
-    req.file.path,
-  ]);
-
-  python.stdout.on("data", (data) => {
-    output += data.toString();
-  });
-
-  python.stderr.on("data", (data) => {
-    error += data.toString();
-  });
-
-  python.on("close", (code) => {
+  try {
+    const result = await predictor.predict(req.file.path, hint);
+    return res.json(result);
+  } catch (err) {
+    console.error("Prediction failed:", err.message);
+    return res.status(500).json({
+      success: false,
+      message: "Prediction failed"
+    });
+  } finally {
     fs.unlink(req.file.path, (err) => {
       if (err) {
         console.error("Failed to delete uploaded file:", err);
       }
     });
-  
-    if (code !== 0) {
-      console.error(error);
-  
-      return res.status(500).json({
-        success: false,
-        message: "Prediction failed"
-      });
-    }
-  
-    try {
-      const result = JSON.parse(output);
-  
-      return res.json(result);
-    } catch (err) {
-      console.error("Invalid Python response:", output);
-  
-      return res.status(500).json({
-        success: false,
-        message: "Invalid prediction response"
-      });
-    }
-  });
+  }
 });
 
 const PORT = 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
+  predictor.start(); // load the model now, not on the first capture
 });

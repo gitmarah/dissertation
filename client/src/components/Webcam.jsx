@@ -106,8 +106,11 @@ function drawSkeleton(canvas, video, landmarks) {
 }
 
 
+// Returns a ref holding the latest tracked hand: { landmarks, videoTime },
+// where landmarks is MediaPipe's normalised 21 points or null (no hand).
 function useHandSkeleton(videoRef, canvasRef, paused) {
   const pausedRef = useRef(paused);
+  const latestRef = useRef({ landmarks: null, videoTime: -1 });
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -130,6 +133,10 @@ function useHandSkeleton(videoRef, canvasRef, paused) {
       lastVideoTime = video.currentTime;
 
       const result = landmarker.detectForVideo(video, performance.now());
+      latestRef.current = {
+        landmarks: result.landmarks[0] ?? null,
+        videoTime: video.currentTime,
+      };
       drawSkeleton(canvas, video, result.landmarks[0]);
     };
 
@@ -158,6 +165,20 @@ function useHandSkeleton(videoRef, canvasRef, paused) {
       landmarker?.close();
     };
   }, [videoRef, canvasRef]);
+
+  return latestRef;
+}
+
+// The tracked landmarks for the frame being captured, as [[x, y], ...] in
+// pixels of the captured image, or null. Landmarks older than MAX_HINT_AGE
+// seconds of video belong to a different frame and are not sent.
+const MAX_HINT_AGE = 0.1;
+
+function landmarksForCapture(video, latest) {
+  const { landmarks, videoTime } = latest;
+  if (!landmarks) return null;
+  if (Math.abs(video.currentTime - videoTime) > MAX_HINT_AGE) return null;
+  return landmarks.map((p) => [p.x * video.videoWidth, p.y * video.videoHeight]);
 }
 
 
@@ -177,8 +198,11 @@ function captureFrame(video) {
   });
 }
 
-async function predictLetter(blob, signal) {
+async function predictLetter(blob, landmarks, signal) {
   const formData = new FormData();
+  if (landmarks) {
+    formData.append("landmarks", JSON.stringify(landmarks));
+  }
   formData.append("image", blob, "capture.jpg");
 
   const response = await fetch(PREDICT_URL, {
@@ -186,8 +210,6 @@ async function predictLetter(blob, signal) {
     body: formData,
     signal,
   });
-
-  console.log(response);
 
   if (!response.ok) {
     throw new Error(`Server responded with ${response.status}`);
@@ -222,7 +244,7 @@ function Webcam() {
 
   const abortRef = useRef(null);
 
-  useHandSkeleton(videoRef, skeletonRef, !!capturedUrl);
+  const trackedHandRef = useHandSkeleton(videoRef, skeletonRef, !!capturedUrl);
 
   useEffect(() => {
     if (!capturedUrl) return;
@@ -248,10 +270,16 @@ function Webcam() {
     setLoading(true);
 
     try {
+      // Read the tracked landmarks before the (async) encode, while they
+      // still match the frame being captured.
+      const landmarks = landmarksForCapture(
+        videoRef.current,
+        trackedHandRef.current
+      );
       const blob = await captureFrame(videoRef.current);
       setCapturedUrl(URL.createObjectURL(blob));
 
-      const data = await predictLetter(blob, controller.signal);
+      const data = await predictLetter(blob, landmarks, controller.signal);
 
       if (!data.success) {
         setPredictionError(data.message ?? "Couldn't recognize the sign.");
