@@ -1,0 +1,22 @@
+{
+  "model": "Random Forest",
+  "input": "42 landmark features",
+  "test_accuracy": 0.9940298507462687,
+  "macro_f1": 0.993933588761175,
+  "errors": 2,
+  "tilt_accuracy": {
+    "0": 0.9940298507462687,
+    "10": 0.9701492537313432,
+    "20": 0.9761194029850746,
+    "30": 0.964179104477612,
+    "45": 0.5343283582089552
+  },
+  "background_accuracy": 0.9044776119402985,
+  "background_hand_found": 0.9671641791044776,
+  "signer_cv_mean": 0.8998669467787115,
+  "signer_cv_std": 0.05082949510546147,
+  "parameters": 191600,
+  "model_size_mb": 49.163769,
+  "ms_per_sample": 88.65844999945693,
+  "train_seconds": 8.127154636383057
+}

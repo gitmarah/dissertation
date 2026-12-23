@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+// The home page: a title and a link to the webcam page.
 function Landing() {
   return (
     <div className="relative flex h-dvh w-screen flex-col overflow-hidden text-[#333]">
@@ -15,27 +16,27 @@ function Landing() {
 
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-8 px-6 text-center">
         <div className="flex flex-col w-full gap-4 items-center justify-center">
-        <div>
-          <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
-            Sign Letter Recognition
-          </h1>
-          <p>A Web-based Prototype for capturing and recognizing hand sign.</p>
-        </div>
-        <Link
-          to="/webcam"
-          className="group inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2 rounded-full font-extrabold shadow-sm"
-        >
-          Start signing
-          <span
-            aria-hidden="true"
-            className="transition-transform group-hover:translate-x-1"
+          <div>
+            <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
+              Sign Letter Recognition
+            </h1>
+            <p>A Web-based Prototype for capturing and recognizing hand sign.</p>
+          </div>
+          <Link
+            to="/webcam"
+            className="group inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2 rounded-full font-extrabold shadow-sm"
           >
-            →
-          </span>
-        </Link>
-        <div className="flex item w-1/2">
-          <img src="macbook.png" width={"100%"} alt="" />
-        </div>
+            Start signing
+            <span
+              aria-hidden="true"
+              className="transition-transform group-hover:translate-x-1"
+            >
+              →
+            </span>
+          </Link>
+          <div className="flex item w-1/2">
+            <img src="macbook.png" width={"100%"} alt="" />
+          </div>
         </div>
       </main>
 

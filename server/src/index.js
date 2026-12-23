@@ -1,3 +1,5 @@
+// The web server. It has one route, POST /predict, which receives a captured
+// webcam frame and returns the letter predicted by the Python worker.
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
@@ -5,83 +7,94 @@ const cors = require("cors");
 const fs = require("fs");
 const predictor = require("./predictor");
 
+const PORT = 5000;
+const ALLOWED_ORIGINS = ["http://localhost:5173"]; // the Vite client
+const NUM_LANDMARKS = 21;
+
 const app = express();
-const allowedOrigins = ["http://localhost:5173"]
-const corsOptions = {
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by CORS!"));
-    }
-  },
-  optionsSuccessStatus: 200,
-  credentials: true,        
-};
 
-const storage = multer.diskStorage({
-  destination: "./uploads/",
-  filename: (_req, file, cb) => {
-    const extension = path.extname(file.originalname);
-    cb(null, `${Date.now()}${extension}`);
-  }
-});
+// Only let the client's own pages call this server. Requests without an
+// origin (e.g. from curl) are allowed too.
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS!"));
+      }
+    },
+    optionsSuccessStatus: 200,
+    credentials: true,
+  })
+);
 
+// Uploaded frames are saved under a timestamp name and deleted after use.
 const upload = multer({
-  storage
+  storage: multer.diskStorage({
+    destination: "./uploads/",
+    filename: (_req, file, callback) => {
+      const extension = path.extname(file.originalname);
+      callback(null, `${Date.now()}${extension}`);
+    },
+  }),
 });
 
-app.use(cors(corsOptions))
+function isPoint(value) {
+  return (
+    Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
+  );
+}
 
-// Expect JSON [[x, y], ...] with 21 finite pixel coordinates; anything else
-// is ignored so a bad hint can never break a prediction.
+// Expects JSON [[x, y], ...] with 21 finite pixel coordinates; anything else
+// is ignored so bad landmarks can never break a prediction.
 function parseLandmarks(text) {
   if (typeof text !== "string") return null;
   try {
     const points = JSON.parse(text);
-    const valid =
+    const isValid =
       Array.isArray(points) &&
-      points.length === 21 &&
-      points.every(
-        (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
-      );
-    return valid ? points : null;
+      points.length === NUM_LANDMARKS &&
+      points.every(isPoint);
+    return isValid ? points : null;
   } catch {
     return null;
   }
+}
+
+function deleteUpload(filePath) {
+  fs.unlink(filePath, (err) => {
+    if (err) {
+      console.error("Failed to delete uploaded file:", err);
+    }
+  });
 }
 
 app.post("/predict", upload.single("image"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
       success: false,
-      message: "No image uploaded"
+      message: "No image uploaded",
     });
   }
 
   // The browser's live-tracked landmarks for this frame. When present they are
   // used for the prediction; otherwise the hand is detected in the image.
-  const hint = parseLandmarks(req.body?.landmarks);
+  const landmarks = parseLandmarks(req.body?.landmarks);
 
   try {
-    const result = await predictor.predict(req.file.path, hint);
+    const result = await predictor.predict(req.file.path, landmarks);
     return res.json(result);
   } catch (err) {
     console.error("Prediction failed:", err.message);
     return res.status(500).json({
       success: false,
-      message: "Prediction failed"
+      message: "Prediction failed",
     });
   } finally {
-    fs.unlink(req.file.path, (err) => {
-      if (err) {
-        console.error("Failed to delete uploaded file:", err);
-      }
-    });
+    deleteUpload(req.file.path);
   }
 });
-
-const PORT = 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

@@ -1,77 +1,99 @@
-// Talks to ml/worker.py: one long-running Python process that keeps
+// Talks to ml/inference/worker.py: one long-running Python process that keeps
 // MediaPipe and the model loaded, so a capture is not slowed down by
 // starting Python and importing its libraries each time.
+//
+// Requests and answers are JSON objects, one per line. Each request has an id,
+// and the worker's answer repeats it, so answers can be matched to requests.
 const { spawn } = require("child_process");
 const path = require("path");
 const readline = require("readline");
 
-const WORKER_SCRIPT = path.join(__dirname, "..", "..", "ml", "worker.py");
+const WORKER_SCRIPT = path.join(__dirname, "..", "..", "ml", "inference", "worker.py");
 const TIMEOUT_MS = 60_000;
 
-let worker = null;
+let currentWorker = null; // the running Python process, or null
 let nextId = 1;
-const pending = new Map(); // id -> { resolve, reject, timer, proc }
+const pendingRequests = new Map(); // id -> { resolve, reject, timer, worker }
+
+// Removes a request from the waiting list and returns it (undefined if it is
+// not there, e.g. because it already timed out).
+function takePendingRequest(id) {
+  const request = pendingRequests.get(id);
+  if (request) {
+    pendingRequests.delete(id);
+    clearTimeout(request.timer);
+  }
+  return request;
+}
+
+// Handles one line printed by the worker.
+function handleWorkerLine(line) {
+  let message;
+  try {
+    message = JSON.parse(line);
+  } catch {
+    console.log("[worker]", line);
+    return;
+  }
+
+  if (message.ready) {
+    console.log("Prediction worker ready");
+    return;
+  }
+
+  const request = takePendingRequest(message.id);
+  if (!request) return;
+  if (message.error) {
+    request.reject(new Error(message.error));
+  } else {
+    request.resolve(message.result);
+  }
+}
+
+// Called when a worker stops: fails every request that was waiting for it.
+function handleWorkerStopped(worker, reason) {
+  if (currentWorker === worker) currentWorker = null; // next request starts a new one
+  for (const [id, request] of pendingRequests) {
+    if (request.worker !== worker) continue;
+    takePendingRequest(id);
+    request.reject(new Error(reason));
+  }
+}
 
 function start() {
-  const proc = spawn("python", [WORKER_SCRIPT]);
-  worker = proc;
+  const worker = spawn("python", [WORKER_SCRIPT]);
+  currentWorker = worker;
 
-  readline.createInterface({ input: proc.stdout }).on("line", (line) => {
-    let message;
-    try {
-      message = JSON.parse(line);
-    } catch {
-      console.log("[worker]", line);
-      return;
-    }
-    if (message.ready) {
-      console.log("Prediction worker ready");
-      return;
-    }
-    const entry = pending.get(message.id);
-    if (!entry) return;
-    pending.delete(message.id);
-    clearTimeout(entry.timer);
-    if (message.error) {
-      entry.reject(new Error(message.error));
-    } else {
-      entry.resolve(message.result);
-    }
-  });
+  readline.createInterface({ input: worker.stdout }).on("line", handleWorkerLine);
+  worker.stderr.on("data", (data) => process.stderr.write(data));
+  worker.stdin.on("error", () => {}); // reported through "exit"
 
-  proc.stderr.on("data", (data) => process.stderr.write(data));
-  proc.stdin.on("error", () => {}); // reported through "exit"
-
-  const fail = (reason) => {
-    if (worker === proc) worker = null; // next request starts a new one
-    for (const [id, entry] of pending) {
-      if (entry.proc !== proc) continue;
-      pending.delete(id);
-      clearTimeout(entry.timer);
-      entry.reject(new Error(reason));
-    }
-  };
-  proc.on("error", (err) => fail(`Prediction worker failed to start: ${err.message}`));
-  proc.on("exit", (code) => {
+  worker.on("error", (err) =>
+    handleWorkerStopped(worker, `Prediction worker failed to start: ${err.message}`)
+  );
+  worker.on("exit", (code) => {
     console.error(`Prediction worker exited (code ${code})`);
-    fail("Prediction worker stopped");
+    handleWorkerStopped(worker, "Prediction worker stopped");
   });
 }
 
-function predict(imagePath, hint) {
-  if (!worker) start();
-  const proc = worker;
+// Asks the worker to classify an image. `landmarks` are the browser's 21
+// [x, y] points, or null to detect the hand in the image instead.
+function predict(imagePath, landmarks) {
+  if (!currentWorker) start();
+  const worker = currentWorker;
+
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const timer = setTimeout(() => {
-      pending.delete(id);
+      pendingRequests.delete(id);
       reject(new Error("Prediction timed out"));
-      proc.kill(); // a stuck worker is replaced on the next request
+      worker.kill(); // a stuck worker is replaced on the next request
     }, TIMEOUT_MS);
-    pending.set(id, { resolve, reject, timer, proc });
-    proc.stdin.write(
-      JSON.stringify({ id, image: path.resolve(imagePath), hint }) + "\n"
-    );
+    pendingRequests.set(id, { resolve, reject, timer, worker });
+
+    const request = { id, image: path.resolve(imagePath), landmarks };
+    worker.stdin.write(JSON.stringify(request) + "\n");
   });
 }
 

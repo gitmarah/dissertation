@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Landing from "./pages/Landing";
 import Webcam from "./components/Webcam";
 
+// The pages of the app; unknown addresses go back to the home page.
 function App() {
   return (
     <BrowserRouter>
