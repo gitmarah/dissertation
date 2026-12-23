@@ -4,3 +4,5 @@ asl_dataset
 node_modules
 __pycache__/
 CLAUDE.md
+.idea/
+backups/
